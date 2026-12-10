@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Electricity price</title>
+<meta name="theme-color" content="#0b5cd6">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Power Price">
+<style>
+/* Electricity spot price dashboard: step chart, key figures, cheapest window, settings */
+:root{color-scheme:light dark;--bg:light-dark(#f3f6fb,#0c1420);--card:light-dark(#fff,#142033);--ink:light-dark(#0d1b2e,#e8eef7);--mut:light-dark(#5b6b80,#93a3b8);--line:light-dark(#e1e7f0,#24344b);--blue:#0b5cd6}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+.wrap{max-width:1100px;margin:0 auto;padding:0 max(3vw,12px) 40px}
+.card{background:var(--card);border-radius:18px;padding:18px clamp(14px,2.5vw,24px);margin-top:14px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+button,select,input{font:inherit;font-size:16px;color:var(--ink)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--blue);color:#fff;padding:18px max(3vw,12px) 46px}
+header .in{max-width:1100px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{margin:0;font-size:22px;font-weight:700;letter-spacing:-.01em}
+header .st{font-size:13px;opacity:.85}
+.top{margin-top:-36px}
+.kpis{display:grid;grid-template-columns:1.4fr repeat(3,minmax(0,1fr));gap:12px}
+.kpis .card{margin-top:0}
+.k-l{font-size:13px;color:var(--mut)}
+.k-v{font-size:clamp(26px,4vw,40px);font-weight:700;line-height:1.1;letter-spacing:-.02em}
+.k-v small{font-size:14px;font-weight:500;color:var(--mut);margin-left:4px}
+.k-s{font-size:13px;color:var(--mut)}
+.big .k-v{font-size:clamp(38px,6vw,58px)}
+@media(max-width:760px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.big{grid-column:1/-1}}
+@media(max-width:420px){.kpis .card{padding:12px}.k-v{font-size:22px}.kpis .card:not(.big) .k-v small{display:block;margin:0;font-size:12px}}
+</style>
+<header><div class="in"><h1>⚡ <span data-i="title">Electricity price</span></h1><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><div class="st" id="status">…</div></div></div></header>
+<div class="wrap">
+<div class="kpis top">
+ <div class="card big"><div class="k-l" id="nowLbl"></div><div class="k-v num" id="kNow">–</div><div class="k-s" id="kNowS"></div></div>
+ <div class="card"><div class="k-l" data-i="avgT">Media oggi</div><div class="k-v num" id="kAvg">–</div><div class="k-s" id="kAvgS"></div></div>
+ <div class="card"><div class="k-l" data-i="minT">Minimo oggi</div><div class="k-v num" id="kMin" style="color:#1f9d55">–</div><div class="k-s num" id="kMinS"></div></div>
+ <div class="card"><div class="k-l" data-i="maxT">Massimo oggi</div><div class="k-v num" id="kMax" style="color:#d93a2b">–</div><div class="k-s num" id="kMaxS"></div></div>
+</div>
+
+<style>
+.chead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.chead h2{margin:0;font-size:18px}
+.seg{display:inline-flex;background:var(--bg);border-radius:12px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{border:0;background:none;padding:8px 12px;border-radius:9px;cursor:pointer;min-height:40px;font-size:14px;color:var(--mut)}
+#segRange{display:grid;grid-template-columns:repeat(6,auto)}.seg button:disabled{opacity:.35;cursor:default}@media(max-width:700px){#segRange{grid-template-columns:repeat(3,minmax(0,1fr));width:100%}}@media(max-width:420px){.seg button{padding:8px 6px;font-size:13px}}
+.seg button.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.fig{position:relative;height:clamp(260px,42vw,400px);margin-top:10px;touch-action:pan-y}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);padding:6px 10px;border-radius:10px;font-size:13px;white-space:nowrap;transform:translate(-50%,-115%);opacity:0;transition:opacity .12s}
+.tip b{font-size:16px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--mut);margin-top:6px}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px;border-radius:2px}
+</style>
+<div class="card">
+ <div class="chead"><h2 data-i="chart">Prezzo ora per ora</h2>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+   <div class="seg" id="segRange"><button data-v="y" data-i="r_y">Ieri</button><button data-v="t" data-i="r_t">Oggi</button><button data-v="m" data-i="r_m">Domani</button><button data-v="yt" data-i="r_yt">Ieri–oggi</button><button data-v="tt" data-i="r_tt">Oggi–domani</button><button data-v="all" data-i="r_all">3 giorni</button></div>
+  </div>
+ </div>
+ <div class="fig" id="fig"><div id="hint" style="padding:30px 10px;color:var(--mut);text-align:center" data-i="hint">Se questo messaggio resta qui, il grafico è bloccato da dove hai aperto il file. Scaricalo e aprilo con Chrome, Edge o Safari, oppure da un link web.</div><svg id="svg"></svg><div class="tip" id="tip"></div></div>
+ <div class="legend"><span><i style="background:repeating-linear-gradient(90deg,var(--mut) 0 4px,transparent 4px 7px)"></i><span data-i="lg_avg">Media di oggi</span></span><span><i style="background:var(--ink)"></i><span data-i="lg_now">Adesso</span></span><span><i style="background:#1f9d55;height:10px;opacity:.35"></i><span data-i="lg_win">Finestra più economica</span></span><span><span data-i="lg_col">Colore:</span> <b style="color:#1f9d55" data-i="cheap">economico</b> → <b style="color:#d93a2b" data-i="dear">caro</b></span></div>
+</div>
+
+<style>
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.two .card{margin-top:14px}
+@media(max-width:760px){.two{grid-template-columns:1fr}}
+h3{margin:0 0 8px;font-size:16px}
+.win{font-size:clamp(22px,3vw,30px);font-weight:700}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0}
+.row label{flex:1 1 200px}
+select,input[type=number]{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 10px;min-height:44px}
+input[type=number]{width:110px}
+.chk{display:flex;align-items:center;gap:10px;min-height:40px;cursor:pointer}
+.chk input{width:22px;height:22px;accent-color:var(--blue)}
+.note{font-size:13px;color:var(--mut);margin:6px 0 0}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:5px 6px;border-bottom:1px solid var(--line);text-align:right}
+td:first-child,th:first-child{text-align:left}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+summary{cursor:pointer;font-weight:600;min-height:40px;display:flex;align-items:center}
+</style>
+<div class="two">
+ <div class="card">
+  <h3 data-i="whenT">Quando conviene consumare</h3>
+  <div class="row"><span data-i="winOf">Finestra più economica di</span>
+   <select id="winLen"><option value="1"></option><option value="2"></option><option value="3" selected></option><option value="4"></option><option value="6"></option></select></div>
+  <div class="win num" id="winT">–</div>
+  <p class="note" id="winS"></p>
+ </div>
+ <div class="card">
+  <h3 data-i="setT">Impostazioni</h3>
+  <div class="row"><label for="zone" data-i="zoneL">Zona di prezzo</label>
+   <select id="zone"><option value="NO1"></option><option value="NO2"></option><option value="NO3"></option><option value="NO4"></option><option value="NO5"></option></select></div>
+  <label class="chk"><input type="checkbox" id="vat"> <span data-i="vatL">Includi IVA (moms 25%)</span></label>
+  <label class="chk"><input type="checkbox" id="sup"> <span data-i="supL">Sottrai strømstøtte (stima: 90% sopra 75 øre + IVA)</span></label>
+  <div class="row"><label for="add" data-i="addL">Ricarico del contratto (påslag), øre/kWh</label><input type="number" id="add" step="0.1" inputmode="decimal"></div>
+  <p class="note" data-i="setN"></p>
+ </div>
+</div>
+
+<div class="card"><details><summary data-i="tblT">Tabella dei prezzi orari</summary><div style="overflow-x:auto"><table id="tbl"></table></div></details></div>
+<p class="note" style="text-align:center;margin-top:14px"><span data-i="src1">Dati: Nord Pool, tramite</span> <a href="https://www.hvakosterstrommen.no" style="color:inherit">hvakosterstrommen.no</a>. <span data-i="src2">Escluse nettleie e imposte di rete. Si aggiorna da sola.</span></p>
+</div>
+
+<script>
+{
+const TZ='Europe/Oslo';
+const $=id=>document.getElementById(id);
+const fYMD=new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit'});
+const ymd=d=>fYMD.format(d);
+const shift=(s,n)=>{const [y,m,d]=s.split('-').map(Number);return new Date(Date.UTC(y,m-1,d+n)).toISOString().slice(0,10)};
+const store={get(k,d){try{const v=localStorage.getItem('pl_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('pl_'+k,JSON.stringify(v))}catch(e){}}};
+
+
+const L={
+it:{loc:'it-IT',title:'Prezzo della luce',avgT:'Media oggi',minT:'Minimo oggi',maxT:'Massimo oggi',chart:'Prezzo ora per ora',r_y:'Ieri',r_t:'Oggi',r_m:'Domani',r_yt:'Ieri–oggi',r_tt:'Oggi–domani',r_all:'3 giorni',hint:'Se questo messaggio resta qui, il grafico è bloccato da dove hai aperto il file. Scaricalo e aprilo con Chrome, Edge o Safari, oppure da un link web.',lg_avg:'Media di oggi',lg_now:'Adesso',lg_win:'Finestra più economica',lg_col:'Colore:',cheap:'economico',dear:'caro',whenT:'Quando conviene consumare',winOf:'Finestra più economica di',setT:'Impostazioni',zoneL:'Zona di prezzo',vatL:'Includi IVA (moms 25%)',supL:'Sottrai strømstøtte (stima: 90% sopra 75 øre + IVA)',addL:'Ricarico del contratto (påslag), øre/kWh',setN:'Le impostazioni restano salvate in questo browser.',tblT:'Tabella dei prezzi orari',src1:'Dati: Nord Pool, tramite',src2:'Escluse nettleie e imposte di rete. Si aggiorna da sola.',
+ zones:['NO1 Est (Oslo)','NO2 Sud (Kristiansand, Stavanger)','NO3 Centro (Trondheim)','NO4 Nord (Tromsø)','NO5 Ovest (Bergen)'],h1:'ora',hN:'ore',
+ zone:'Zona',upd:'aggiornato',nodata:'Nessun dato',now:'Prezzo adesso',inline:'In linea con la media di oggi',above:'sopra la media di oggi',below:'sotto la media di oggi',tom:'Domani',tomNA:'Domani: disponibile dalle 13 circa',at:'alle',yest:'Ieri',today:'Oggi',tomorrow:'Domani',avg:'media',nowS:'adesso',cheapest:'più economica',insuff:'Dati insufficienti',todayL:'oggi',tomL:'domani',
+ winS:(c,s)=>'Prezzo medio nella finestra. Adesso costa '+c+' øre: risparmi circa '+s+' øre per ogni kWh spostato.',winTom:' Domani sarà incluso dopo le 13 circa.',hour:'Ora',err:'Impossibile scaricare i prezzi',errH:"Impossibile scaricare i prezzi. Se hai aperto il file dentro un'app (anteprima, WhatsApp, Claude), aprilo invece con Chrome, Edge o Safari."},
+en:{loc:'en-GB',title:'Electricity price',avgT:'Average today',minT:'Lowest today',maxT:'Highest today',chart:'Hourly price',r_y:'Yesterday',r_t:'Today',r_m:'Tomorrow',r_yt:'Yesterday–today',r_tt:'Today–tomorrow',r_all:'3 days',hint:'If this message stays here, the chart is blocked by where you opened the file. Download it and open it in Chrome, Edge or Safari, or from a web link.',lg_avg:"Today's average",lg_now:'Now',lg_win:'Cheapest window',lg_col:'Colour:',cheap:'cheap',dear:'expensive',whenT:'Best time to use power',winOf:'Cheapest window of',setT:'Settings',zoneL:'Price area',vatL:'Include VAT (moms 25%)',supL:'Subtract strømstøtte (estimate: 90% above 75 øre + VAT)',addL:'Contract markup (påslag), øre/kWh',setN:'Settings are saved in this browser.',tblT:'Hourly price table',src1:'Data: Nord Pool, via',src2:'Grid rent (nettleie) and grid taxes not included. Updates automatically.',
+ zones:['NO1 East (Oslo)','NO2 South (Kristiansand, Stavanger)','NO3 Central (Trondheim)','NO4 North (Tromsø)','NO5 West (Bergen)'],h1:'hour',hN:'hours',
+ zone:'Area',upd:'updated',nodata:'No data',now:'Price now',inline:"In line with today's average",above:"above today's average",below:"below today's average",tom:'Tomorrow',tomNA:'Tomorrow: available from about 13:00',at:'at',yest:'Yesterday',today:'Today',tomorrow:'Tomorrow',avg:'avg',nowS:'now',cheapest:'cheapest',insuff:'Not enough data',todayL:'today',tomL:'tomorrow',
+ winS:(c,s)=>'Average price in the window. Right now it costs '+c+' øre: you save about '+s+' øre for every kWh you move.',winTom:' Tomorrow is included from about 13:00.',hour:'Hour',err:'Could not download prices',errH:'Could not download prices. If you opened the file inside an app (preview, WhatsApp, Claude), open it in Chrome, Edge or Safari instead.'},
+nb:{loc:'nb-NO',title:'Strømpris',avgT:'Snitt i dag',minT:'Laveste i dag',maxT:'Høyeste i dag',chart:'Pris time for time',r_y:'I går',r_t:'I dag',r_m:'I morgen',r_yt:'I går–i dag',r_tt:'I dag–i morgen',r_all:'3 dager',hint:'Hvis denne meldingen blir stående, blokkeres grafen av stedet du åpnet filen. Last den ned og åpne den i Chrome, Edge eller Safari, eller fra en nettlenke.',lg_avg:'Snitt i dag',lg_now:'Nå',lg_win:'Billigste periode',lg_col:'Farge:',cheap:'billig',dear:'dyrt',whenT:'Når lønner det seg å bruke strøm',winOf:'Billigste periode på',setT:'Innstillinger',zoneL:'Prisområde',vatL:'Inkluder mva. (25 %)',supL:'Trekk fra strømstøtte (anslag: 90 % over 75 øre + mva.)',addL:'Påslag i avtalen, øre/kWh',setN:'Innstillingene lagres i denne nettleseren.',tblT:'Tabell over timepriser',src1:'Data: Nord Pool, via',src2:'Nettleie og avgifter er ikke inkludert. Oppdateres automatisk.',
+ zones:['NO1 Øst (Oslo)','NO2 Sør (Kristiansand, Stavanger)','NO3 Midt (Trondheim)','NO4 Nord (Tromsø)','NO5 Vest (Bergen)'],h1:'time',hN:'timer',
+ zone:'Område',upd:'oppdatert',nodata:'Ingen data',now:'Pris nå',inline:'På linje med snittet i dag',above:'over snittet i dag',below:'under snittet i dag',tom:'I morgen',tomNA:'I morgen: tilgjengelig fra ca. kl. 13',at:'kl.',yest:'I går',today:'I dag',tomorrow:'I morgen',avg:'snitt',nowS:'nå',cheapest:'billigst',insuff:'Ikke nok data',todayL:'i dag',tomL:'i morgen',
+ winS:(c,s)=>'Snittpris i perioden. Akkurat nå koster det '+c+' øre: du sparer ca. '+s+' øre per kWh du flytter.',winTom:' I morgen tas med fra ca. kl. 13.',hour:'Time',err:'Kunne ikke hente prisene',errH:'Kunne ikke hente prisene. Hvis du åpnet filen i en app (forhåndsvisning, WhatsApp, Claude), åpne den heller i Chrome, Edge eller Safari.'}};
+// Language follows the device/browser settings: Norwegian, Italian, otherwise English
+function devLang(){for(const l of (navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||'en'])){const x=l.toLowerCase();if(/^(nb|nn|no)\b/.test(x))return 'nb';if(x.startsWith('it'))return 'it';if(x.startsWith('en'))return 'en'}return 'en'}
+let lang=devLang();
+let t=L[lang],fH,fHH,fDay;
+function setLang(l){lang=l;t=L[l];document.documentElement.lang=l==='nb'?'no':l;document.title=t.title;
+  fH=new Intl.DateTimeFormat(t.loc,{timeZone:TZ,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+  fHH=new Intl.DateTimeFormat(t.loc,{timeZone:TZ,hour:'2-digit',hourCycle:'h23'});
+  fDay=new Intl.DateTimeFormat(t.loc,{timeZone:TZ,weekday:'long',day:'numeric',month:'long'});
+  for(const el of document.querySelectorAll('[data-i]'))el.textContent=t[el.dataset.i];
+  [...$('zone').options].forEach((o,i)=>o.textContent=t.zones[i]);
+  for(const o of $('winLen').options)o.textContent=o.value+' '+(o.value==='1'?t.h1:t.hN);
+}
+const S={zone:store.get('zone','NO5'),vat:store.get('vat',true),sup:store.get('sup',false),add:store.get('add',0),res:'h',range:'tt',win:store.get('win',3)};
+const raw={}; // date -> price array (or null)
+
+async function load(date){
+  const key=S.zone+'_'+date;
+  const [y,md]=[date.slice(0,4),date.slice(5)];
+  try{
+    const r=await fetch('https://www.hvakosterstrommen.no/api/v1/prices/'+y+'/'+md+'_'+S.zone+'.json',{cache:'no-store'});
+    if(!r.ok){raw[date]=null;return}
+    const j=await r.json();
+    raw[date]=j.map(p=>({t:+new Date(p.time_start),e:+new Date(p.time_end),v:p.NOK_per_kWh*100}));
+    store.set('c_'+key,raw[date]);
+  }catch(err){
+    const c=store.get('c_'+key,null); raw[date]=c; if(!c) throw err;
+  }
+}
+const price=v=>{let p=v;if(S.sup)p=v-Math.max(0,(v-75)*0.9);if(S.vat)p*=1.25;return p+(+S.add||0)};
+function series(date){
+  const a=raw[date]; if(!a) return null;
+  let out=a.map(x=>({t:x.t,e:x.e,v:price(x.v)}));
+  if(S.res==='h'){
+    const g=new Map();
+    for(const x of out){const k=Math.floor(x.t/3600000);if(!g.has(k))g.set(k,[]);g.get(k).push(x.v)}
+    out=[...g].map(([k,vs])=>({t:k*3600000,e:(k+1)*3600000,v:vs.reduce((s,v)=>s+v,0)/vs.length}));
+  }
+  return out;
+}
+const fmt=v=>{const x=v.toFixed(v>=100||v<=-100?1:2);return lang==='en'?x:x.replace('.',',')};
+const col=(v,lo,hi)=>{const r=hi>lo?Math.min(1,Math.max(0,(v-lo)/(hi-lo))):.5;const stops=[[31,157,85],[160,190,40],[240,170,20],[235,110,30],[217,58,43]];const f=r*(stops.length-1),i=Math.min(stops.length-2,Math.floor(f)),u=f-i;const c=stops[i].map((x,j)=>Math.round(x+(stops[i+1][j]-x)*u));return 'rgb('+c.join(',')+')'};
+
+let today,yest,tom;
+function days(){today=ymd(new Date());yest=shift(today,-1);tom=shift(today,1)}
+
+function render(){
+  const now=Date.now();
+  const T=series(today),Y=series(yest),M=series(tom);
+  $('status').textContent=T?(t.zone+' '+S.zone+' · '+fDay.format(new Date())+' · '+t.upd+' '+fH.format(new Date())):t.nodata;
+  if(!T){return}
+  const hi_=document.getElementById('hint');if(hi_)hi_.remove();
+  const cur=T.find(x=>x.t<=now&&now<x.e)||T[T.length-1];
+  const vals=T.map(x=>x.v),avg=vals.reduce((s,v)=>s+v,0)/vals.length;
+  const mn=T.reduce((a,b)=>b.v<a.v?b:a),mx=T.reduce((a,b)=>b.v>a.v?b:a);
+  const u='<small>øre/kWh</small>';
+  $('kNow').innerHTML=fmt(cur.v)+u;$('kNow').style.color=col(cur.v,mn.v,mx.v);
+  $('nowLbl').textContent=t.now+' · '+fH.format(cur.t)+'–'+fH.format(cur.e);
+  const d=cur.v-avg;$('kNowS').textContent=(Math.abs(d)<0.5?t.inline:(d>0?fmt(d)+' '+t.above:fmt(-d)+' '+t.below));
+  $('kAvg').innerHTML=fmt(avg)+u;
+  if(M){const ma=M.reduce((s,x)=>s+x.v,0)/M.length;$('kAvgS').textContent=t.tom+': '+fmt(ma)+' ('+(ma>avg?'+':'')+fmt((ma/avg-1)*100)+'%)'}else $('kAvgS').textContent=t.tomNA;
+  $('kMin').innerHTML=fmt(mn.v)+u;$('kMinS').textContent=t.at+' '+fH.format(mn.t);
+  $('kMax').innerHTML=fmt(mx.v)+u;$('kMaxS').textContent=t.at+' '+fH.format(mx.t);
+
+  // range
+  let r=S.range||'tt';
+  if(!M&&(r==='tt'||r==='m'))r='t';
+  if(!Y&&r==='y')r='t';
+  for(const b of $('segRange').children){b.classList.toggle('on',b.dataset.v===r);b.disabled=(!M&&(b.dataset.v==='m'||b.dataset.v==='tt'))||(!Y&&b.dataset.v==='y')}
+  const P={y:[[Y,t.yest]],t:[[T,t.today]],m:[[M,t.tomorrow]],yt:[[Y,t.yest],[T,t.today]],tt:[[T,t.today],[M,t.tomorrow]],all:[[Y,t.yest],[T,t.today],[M,t.tomorrow]]};
+  const parts=P[r];
+  const sel=parts.filter(p=>p[0]);
+  const best=cheapest(now);
+  draw(sel,avg,now,cur,best);
+  table(T,M,mn.v,mx.v);
+}
+
+let last=null;
+function draw(parts,avg,now,cur,best){
+  const svg=$('svg'),W=svg.clientWidth,H=svg.clientHeight; if(!W) return;
+  const pts=parts.flatMap(p=>p[0]);
+  const t0=pts[0].t,t1=pts[pts.length-1].e;
+  const vs=pts.map(p=>p.v);let lo=Math.min(...vs),hi=Math.max(...vs);const sp=Math.max(hi-lo,20);
+  lo=lo-sp*.18;hi=hi+sp*.12;
+  const L=W<520?36:46,R=8,Tp=26,B=46;
+  const X=t=>L+(t-t0)/(t1-t0)*(W-L-R),Yv=v=>Tp+(hi-v)/(hi-lo)*(H-Tp-B);
+  const tlo=Math.min(...vs),thi=Math.max(...vs);
+  let s='<defs><linearGradient id="fg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d93a2b" stop-opacity=".22"/><stop offset=".6" stop-color="#f0aa14" stop-opacity=".1"/><stop offset="1" stop-color="#1f9d55" stop-opacity=".06"/></linearGradient></defs>';
+  // grid
+  const step=[5,10,20,25,50,100,200,500].find(x=>(hi-lo)/x<=5)||1000;
+  for(let g=Math.ceil(lo/step)*step;g<=hi;g+=step){const y=Yv(g);s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y+'" y2="'+y+'" stroke="var(--line)"/><text x="'+(L-6)+'" y="'+(y+4)+'" text-anchor="end" font-size="11" fill="var(--mut)">'+g+'</text>'}
+  // day bands & labels
+  for(const [arr,name] of parts){if(!arr)continue;const a=X(arr[0].t),b=X(arr[arr.length-1].e);
+    s+='<text x="'+((a+b)/2)+'" y="'+(H-6)+'" text-anchor="middle" font-size="13" font-weight="600" fill="var(--mut)">'+name+'</text>';
+    if(a>L+1)s+='<line x1="'+a+'" x2="'+a+'" y1="'+Tp+'" y2="'+(H-B)+'" stroke="var(--line)" stroke-width="1.5"/>';}
+  // x ticks
+  const every=W<520?6:3;
+  for(const p of pts){const h=+fHH.format(p.t);if(p.t%3600000===0&&h%every===0){const x=X(p.t);s+='<line x1="'+x+'" x2="'+x+'" y1="'+(H-B)+'" y2="'+(H-B+5)+'" stroke="var(--mut)"/><text x="'+x+'" y="'+(H-B+18)+'" text-anchor="middle" font-size="11" fill="var(--mut)">'+String(h).padStart(2,'0')+'</text>'}}
+  // cheapest window band
+  if(best&&best.e>t0&&best.s<t1){const a=X(Math.max(best.s,t0)),b=X(Math.min(best.e,t1));s+='<rect x="'+a+'" y="'+Tp+'" width="'+(b-a)+'" height="'+(H-B-Tp)+'" fill="#1f9d55" fill-opacity=".13" rx="4"/><line x1="'+a+'" x2="'+b+'" y1="'+(H-B-1.5)+'" y2="'+(H-B-1.5)+'" stroke="#1f9d55" stroke-width="3"/><text x="'+((a+b)/2)+'" y="'+(Tp+14)+'" text-anchor="middle" font-size="11" font-weight="700" fill="#1f9d55">'+(b-a>90?t.cheapest:S.win+' '+(S.win==1?t.h1:t.hN))+'</text>'}
+  // area
+  let ar='M'+X(pts[0].t)+' '+(H-B);for(const p of pts){ar+=' L'+X(p.t)+' '+Yv(p.v)+' L'+X(p.e)+' '+Yv(p.v)}ar+=' L'+X(t1)+' '+(H-B)+'Z';
+  s+='<path d="'+ar+'" fill="url(#fg)"/>';
+  // steps
+  for(let i=0;i<pts.length;i++){const p=pts[i],y=Yv(p.v),c=col(p.v,tlo,thi),op=p.e<=now?.45:1;
+    s+='<path d="M'+X(p.t)+' '+y+'H'+X(p.e)+(pts[i+1]?'V'+Yv(pts[i+1].v):'')+'" stroke="'+c+'" stroke-width="3" fill="none" stroke-linecap="round" opacity="'+op+'"/>'}
+  // average
+  const ya=Yv(avg);s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+ya+'" y2="'+ya+'" stroke="var(--mut)" stroke-dasharray="5 4"/><text x="'+(W-R)+'" y="'+(ya-5)+'" text-anchor="end" font-size="11" fill="var(--mut)">'+t.avg+' '+fmt(avg)+'</text>';
+  // now
+  if(now>=t0&&now<=t1){const xn=X(now),yc=Yv(cur.v);s+='<line x1="'+xn+'" x2="'+xn+'" y1="'+(Tp-8)+'" y2="'+(H-B)+'" stroke="var(--ink)" stroke-width="1.5"/><circle cx="'+xn+'" cy="'+yc+'" r="6" fill="'+col(cur.v,tlo,thi)+'" stroke="var(--card)" stroke-width="2.5"/><text x="'+xn+'" y="'+(Tp-12)+'" text-anchor="middle" font-size="11" font-weight="600" fill="var(--ink)">'+t.nowS+'</text>'}
+  s+='<line id="hl" y1="'+Tp+'" y2="'+(H-B)+'" stroke="var(--ink)" stroke-opacity=".3" visibility="hidden"/>';
+  svg.innerHTML=s;
+  last={pts,X,Yv,L,R,W,t0,t1,tlo,thi};
+}
+function hover(ev){
+  if(!last)return;const rc=$('svg').getBoundingClientRect(),x=ev.clientX-rc.left;
+  const t=last.t0+(x-last.L)/(last.W-last.L-last.R)*(last.t1-last.t0);
+  const p=last.pts.find(q=>q.t<=t&&t<q.e);const tip=$('tip'),hl=document.getElementById('hl');
+  if(!p){tip.style.opacity=0;if(hl)hl.setAttribute('visibility','hidden');return}
+  const cx=last.X((p.t+p.e)/2);
+  tip.innerHTML='<b>'+fmt(p.v)+'</b> øre · '+fH.format(p.t)+'–'+fH.format(p.e);
+  tip.style.left=Math.min(Math.max(cx,90),last.W-90)+'px';tip.style.top=last.Yv(p.v)+'px';tip.style.opacity=1;
+  if(hl){hl.setAttribute('x1',cx);hl.setAttribute('x2',cx);hl.setAttribute('visibility','visible')}
+}
+function cheapest(now){
+  const n=+S.win;const save=S.res;S.res='h';
+  const all=[...(series(today)||[]),...(series(tom)||[])].filter(p=>p.e>now);S.res=save;
+  if(all.length<n){$('winT').textContent=t.insuff;return null}
+  let best=null;
+  for(let i=0;i+n<=all.length;i++){const w=all.slice(i,i+n);if(w[n-1].e-w[0].t!==n*3600000)continue;const a=w.reduce((s,p)=>s+p.v,0)/n;if(!best||a<best.a)best={a,s:w[0].t,e:w[n-1].e}}
+  if(!best){$('winT').textContent='–';return null}
+  const dl=ymd(new Date(best.s))===today?t.todayL:t.tomL;
+  $('winT').textContent=dl+' '+fH.format(best.s)+'–'+fH.format(best.e)+' · '+fmt(best.a)+' øre';
+  const curH=all[0];$('winS').textContent=t.winS(fmt(curH.v),fmt(Math.max(0,curH.v-best.a)))+(series(tom)?'':t.winTom);
+  return best;
+}
+function table(T,M,lo,hi){
+  const save=S.res;S.res='h';const t=series(today),m=series(tom);S.res=save;
+  let h='<tr><th>'+t.hour+'</th><th>'+t.today+'</th>'+(m?'<th>'+t.tomorrow+'</th>':'')+'</tr>';
+  for(let i=0;i<t.length;i++){const a=t[i],b=m&&m[i];
+    h+='<tr><td class="num">'+fH.format(a.t)+'</td><td class="num"><span class="dot" style="background:'+col(a.v,lo,hi)+'"></span>'+fmt(a.v)+'</td>'+(m?'<td class="num">'+(b?'<span class="dot" style="background:'+col(b.v,lo,hi)+'"></span>'+fmt(b.v):'')+'</td>':'')+'</tr>'}
+  $('tbl').innerHTML=h;
+}
+
+async function refresh(){
+  days();
+  try{await Promise.all([load(yest),load(today),load(tom)]);render()}
+  catch(e){$('status').textContent=t.err;const h=document.getElementById('hint');if(h)h.textContent=t.errH}
+}
+
+// controls
+setLang(lang);
+window.addEventListener('languagechange',()=>{setLang(devLang());render()});
+$('zone').value=S.zone;$('vat').checked=S.vat;$('sup').checked=S.sup;$('add').value=S.add;$('winLen').value=S.win;
+$('zone').onchange=e=>{S.zone=e.target.value;store.set('zone',S.zone);if(S.zone==='NO4'){S.vat=false;$('vat').checked=false;store.set('vat',false)}refresh()};
+$('vat').onchange=e=>{S.vat=e.target.checked;store.set('vat',S.vat);render()};
+$('sup').onchange=e=>{S.sup=e.target.checked;store.set('sup',S.sup);render()};
+$('add').oninput=e=>{S.add=parseFloat(String(e.target.value).replace(',','.'))||0;store.set('add',S.add);render()};
+$('winLen').onchange=e=>{S.win=+e.target.value;store.set('win',S.win);render()};
+$('segRange').onclick=e=>{const v=e.target.dataset&&e.target.dataset.v;if(!v||e.target.disabled)return;S.range=v;render()};
+const fig=$('fig');
+fig.addEventListener('pointermove',hover);fig.addEventListener('pointerdown',hover);
+fig.addEventListener('pointerleave',()=>{$('tip').style.opacity=0;const hl=document.getElementById('hl');if(hl)hl.setAttribute('visibility','hidden')});
+const ro=new ResizeObserver(()=>render());ro.observe(fig);
+
+if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+refresh();
+setInterval(()=>{if(ymd(new Date())!==today||!raw[tom])refresh();else render()},60000);
+setInterval(refresh,15*60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+}
+</script>
+</body>
+</html>
