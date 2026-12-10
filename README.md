@@ -11,7 +11,7 @@ A small installable web app (PWA) that shows today's and tomorrow's Norwegian el
 - Cheapest time window (1–6 hours) across the coming hours, shown in the chart. Useful for planning the dishwasher, washing machine or EV charging
 - Settings: price area (NO1–NO5), VAT (25%), estimated strømstøtte (electricity subsidy) and your contract markup (påslag)
 - Hourly price table
-- Interface in English, Italian or Norwegian, chosen automatically from the device language
+- Interface in English, Italian or Norwegian: follows the device language by default, with IT / EN / NO buttons to switch (the choice is remembered)
 - Installable on Android, iPhone and desktop. Refreshes automatically and shows the last downloaded prices if the connection drops
 
 ## Data

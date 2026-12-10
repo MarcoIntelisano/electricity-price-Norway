@@ -29,6 +29,7 @@ header{background:var(--blue);color:#fff;padding:18px max(3vw,12px) 46px}
 header .in{max-width:1100px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 header h1{margin:0;font-size:22px;font-weight:700;letter-spacing:-.01em}
 header .st{font-size:13px;opacity:.85}
+.lang{display:inline-flex;background:rgba(255,255,255,.15);border-radius:10px;padding:3px}.lang button{border:0;background:none;color:#fff;font-size:13px;font-weight:600;padding:6px 10px;border-radius:8px;cursor:pointer;min-height:34px;opacity:.8}.lang button.on{background:#fff;color:var(--blue);opacity:1}
 .top{margin-top:-36px}
 .kpis{display:grid;grid-template-columns:1.4fr repeat(3,minmax(0,1fr));gap:12px}
 .kpis .card{margin-top:0}
@@ -40,7 +41,7 @@ header .st{font-size:13px;opacity:.85}
 @media(max-width:760px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.big{grid-column:1/-1}}
 @media(max-width:420px){.kpis .card{padding:12px}.k-v{font-size:22px}.kpis .card:not(.big) .k-v small{display:block;margin:0;font-size:12px}}
 </style>
-<header><div class="in"><h1>⚡ <span data-i="title">Electricity price</span></h1><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><div class="st" id="status">…</div></div></div></header>
+<header><div class="in"><h1>⚡ <span data-i="title">Electricity price</span></h1><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><div class="st" id="status">…</div><div class="lang" id="lang"><button data-v="it">IT</button><button data-v="en">EN</button><button data-v="nb">NO</button></div></div></div></header>
 <div class="wrap">
 <div class="kpis top">
  <div class="card big"><div class="k-l" id="nowLbl"></div><div class="k-v num" id="kNow">–</div><div class="k-s" id="kNowS"></div></div>
@@ -138,11 +139,12 @@ nb:{loc:'nb-NO',title:'Strømpris',avgT:'Snitt i dag',minT:'Laveste i dag',maxT:
  zones:['NO1 Øst (Oslo)','NO2 Sør (Kristiansand, Stavanger)','NO3 Midt (Trondheim)','NO4 Nord (Tromsø)','NO5 Vest (Bergen)'],h1:'time',hN:'timer',
  zone:'Område',upd:'oppdatert',nodata:'Ingen data',now:'Pris nå',inline:'På linje med snittet i dag',above:'over snittet i dag',below:'under snittet i dag',tom:'I morgen',tomNA:'I morgen: tilgjengelig fra ca. kl. 13',at:'kl.',yest:'I går',today:'I dag',tomorrow:'I morgen',avg:'snitt',nowS:'nå',cheapest:'billigst',insuff:'Ikke nok data',todayL:'i dag',tomL:'i morgen',
  winS:(c,s)=>'Snittpris i perioden. Akkurat nå koster det '+c+' øre: du sparer ca. '+s+' øre per kWh du flytter.',winTom:' I morgen tas med fra ca. kl. 13.',hour:'Time',err:'Kunne ikke hente prisene',errH:'Kunne ikke hente prisene. Hvis du åpnet filen i en app (forhåndsvisning, WhatsApp, Claude), åpne den heller i Chrome, Edge eller Safari.'}};
-// Language follows the device/browser settings: Norwegian, Italian, otherwise English
+// Default language follows the device settings (Norwegian, Italian, otherwise English); a manual choice is remembered
 function devLang(){for(const l of (navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||'en'])){const x=l.toLowerCase();if(/^(nb|nn|no)\b/.test(x))return 'nb';if(x.startsWith('it'))return 'it';if(x.startsWith('en'))return 'en'}return 'en'}
-let lang=devLang();
+let lang=store.get('lang',null)||devLang();
 let t=L[lang],fH,fHH,fDay;
-function setLang(l){lang=l;t=L[l];document.documentElement.lang=l==='nb'?'no':l;document.title=t.title;
+function setLang(l){lang=l;t=L[l];
+  for(const b of $('lang').children)b.classList.toggle('on',b.dataset.v===l);document.documentElement.lang=l==='nb'?'no':l;document.title=t.title;
   fH=new Intl.DateTimeFormat(t.loc,{timeZone:TZ,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
   fHH=new Intl.DateTimeFormat(t.loc,{timeZone:TZ,hour:'2-digit',hourCycle:'h23'});
   fDay=new Intl.DateTimeFormat(t.loc,{timeZone:TZ,weekday:'long',day:'numeric',month:'long'});
@@ -289,7 +291,8 @@ async function refresh(){
 
 // controls
 setLang(lang);
-window.addEventListener('languagechange',()=>{setLang(devLang());render()});
+$('lang').onclick=e=>{const v=e.target.dataset&&e.target.dataset.v;if(!v)return;store.set('lang',v);setLang(v);render()};
+window.addEventListener('languagechange',()=>{if(!store.get('lang',null)){setLang(devLang());render()}});
 $('zone').value=S.zone;$('vat').checked=S.vat;$('sup').checked=S.sup;$('add').value=S.add;$('winLen').value=S.win;
 $('zone').onchange=e=>{S.zone=e.target.value;store.set('zone',S.zone);if(S.zone==='NO4'){S.vat=false;$('vat').checked=false;store.set('vat',false)}refresh()};
 $('vat').onchange=e=>{S.vat=e.target.checked;store.set('vat',S.vat);render()};
